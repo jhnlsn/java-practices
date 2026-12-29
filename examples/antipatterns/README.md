@@ -33,7 +33,7 @@ and the javadoc explaining what the restructuring buys.
 |---|---|
 | `@Mock`/`@MockBean` on own repository/service | [`testing/mockedowned`](src/main/java/com/example/antipatterns/testing/mockedowned) — the bad test **passes against a service whose debit adds instead of subtracts** |
 | `verify(service).doThing()` as the main assertion | `testing/mockedowned/bad/MockedTransferTest` |
-| H2 standing in for Postgres | No bad code needed — it's a build decision. The good pattern: `transfers/.../support/TestcontainersConfiguration` (`postgres:16`, same engine as prod). |
+| H2 standing in for Postgres | No bad code needed — it's a build decision. The good pattern: `transfers/.../support/TestcontainersConfiguration` (`postgres:19`, same engine as prod). |
 | `@SpringBootTest` for a pure logic test | [`testing/contextzoo`](src/main/java/com/example/antipatterns/testing/contextzoo) |
 | Unique context config per test class | `testing/contextzoo/bad` — the fix for tests that *do* need a context: `transfers/.../support/IntegrationTest` |
 | `Thread.sleep` for async | [`testing/sleepyasync`](src/main/java/com/example/antipatterns/testing/sleepyasync) |

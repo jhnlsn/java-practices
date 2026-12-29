@@ -1,3 +1,4 @@
+import { archivePath } from './archive-path.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -73,16 +74,16 @@ for(const [version,data] of Object.entries(all)) {
   const configMarker='4294967296';
   for(const imp of data.symbols.filter(s=>s.importedFrom)) {
     const file=imp.importedFrom.slice(13);
-    if(!file.startsWith('chunk-'))continue;
-    const raw=await fs.readFile(path.join(root,'raw',file),'latin1');
+    if(!/^chunk-[a-z0-9-]+\.js$/i.test(file))continue;
+    const raw=await fs.readFile(archivePath(root, 'raw/' + file),'latin1');
     if(raw.includes(configMarker)&&raw.includes('50000')&&raw.includes('7200000'))extra.add(file);
     if(raw.includes('Refusing to make a node:vm context'))extra.add(file);
     if(raw.includes('isEngineCheckDone'))extra.add(file);
   }
   for(const file of extra) {
-    const raw=await fs.readFile(path.join(root,'raw',file),'latin1');
+    const raw=await fs.readFile(archivePath(root, 'raw/' + file),'latin1');
     const prettier=await import('prettier');
-    await fs.writeFile(path.join(root,'formatted',file),await prettier.format(raw,{parser:'babel'}));
+    await fs.writeFile(archivePath(root, 'formatted/' + file),await prettier.format(raw,{parser:'babel'}));
   }
   await fs.writeFile(path.join(root,'symbol-index.md'),`# Recovered Code Mode symbols (${version})\n\nNames in the shipped bundle are retained. Descriptive labels are analyst annotations.\n\n| Symbol | Role / kind | Source line |\n|---|---|---|\n`+data.symbols.filter(s=>!s.importedFrom).map(s=>`| \`${s.name}\` | ${s.label??s.kind} | [${s.line}](formatted/${data.core}#L${s.line}) |`).join('\n')+'\n');
 }

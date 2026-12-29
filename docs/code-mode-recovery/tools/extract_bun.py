@@ -3,8 +3,11 @@
 import argparse
 import hashlib
 import json
-from pathlib import Path, PurePosixPath
 import struct
+from pathlib import Path
+
+from archive_paths import archive_path
+
 
 def extract(binary, destination):
     binary = Path(binary).resolve()
@@ -43,6 +46,7 @@ def extract(binary, destination):
         return bytes(payload[start:start+size])
     out = Path(destination)
     out.mkdir(parents=True, exist_ok=True)
+    raw = archive_path(out, "raw")
     modules = []
     for index in range(table_size // 52):
         values = struct.unpack_from('<12I4B', payload, table_offset+index*52)
@@ -50,11 +54,9 @@ def extract(binary, destination):
         prefix = '/$bunfs/root/'
         if not name.startswith(prefix):
             raise ValueError(f'Unexpected module path: {name}')
-        relative = PurePosixPath(name[len(prefix):])
-        if relative.is_absolute() or '..' in relative.parts:
-            raise ValueError('Unsafe module path')
+        relative = name[len(prefix):]
         content = region(*values[2:4])
-        target = out / 'raw' / str(relative)
+        target = archive_path(raw, relative)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(content)
         modules.append(dict(index=index, name=name, path=str(relative), bytes=len(content),
@@ -62,11 +64,11 @@ def extract(binary, destination):
             encoding=values[12], loader=values[13], module_format=values[14], side=values[15],
             sourcemap_bytes=values[5], bytecode_bytes=values[7], module_info_bytes=values[9]))
         if values[5]:
-            target.with_name(target.name+'.embedded.map').write_bytes(region(*values[4:6]))
+            archive_path(raw, relative + '.embedded.map').write_bytes(region(*values[4:6]))
     manifest = dict(binary=str(binary), binary_sha256=hashlib.sha256(data).hexdigest(),
         section_offset=offset, payload_bytes=length, flags=flags, entry_index=entry,
         modules=modules, source_bytes=sum(m['bytes'] for m in modules))
-    (out/'manifest.json').write_text(json.dumps(manifest, indent=2)+'\n')
+    archive_path(out, 'manifest.json').write_text(json.dumps(manifest, indent=2)+'\n')
     from decode_assets import decode
     decode(out)
     print(json.dumps({k:v for k,v in manifest.items() if k!='modules'} | {'module_count':len(modules)}))

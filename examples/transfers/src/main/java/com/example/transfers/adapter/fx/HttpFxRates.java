@@ -4,7 +4,7 @@ import java.time.Duration;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder;
-import org.springframework.boot.http.client.ClientHttpRequestFactorySettings;
+import org.springframework.boot.http.client.HttpClientSettings;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -27,7 +27,7 @@ class HttpFxRates implements FxRates {
     HttpFxRates(RestClient.Builder builder,
                 @Value("${fx.base-url}") String baseUrl,
                 @Value("${fx.read-timeout:2s}") Duration readTimeout) {
-        var settings = ClientHttpRequestFactorySettings.defaults().withReadTimeout(readTimeout);
+        var settings = HttpClientSettings.defaults().withReadTimeout(readTimeout);
         this.client = builder
                 .baseUrl(baseUrl)
                 .requestFactory(ClientHttpRequestFactoryBuilder.detect().build(settings))

@@ -4,7 +4,7 @@ Engineering practices for writing Java code that is easy to test — and the wor
 
 This repo pairs two things that usually live apart:
 
-1. **Playbooks** — directive documents that tell an engineer *or an AI agent* exactly how to structure and test Spring Boot 3.x / Java 21+ code, without room for interpretation.
+1. **Playbooks** — directive documents that tell an engineer *or an AI agent* exactly how to structure and test Spring Boot 4.x / Java 21+ code, without room for interpretation.
 2. **A reference implementation** — a real, compiling, tested Gradle project where every rule and template in the playbooks exists as executable code, verified by CI.
 
 The playbooks were originally drafted as standalone markdown (in Claude Desktop). The purpose of this repo is to migrate their embedded code snippets into real Java files so the examples can never silently rot: if a template stops compiling or a test stops passing, the build fails.
@@ -35,7 +35,7 @@ java-practices/
 │   ├── java-development-playbook.md
 │   ├── java-testing-playbook.md
 │   └── playbook-adversarial-review.md
-├── examples/transfers/              ← the reference implementation (Gradle, Java 21, Boot 3.x)
+├── examples/transfers/              ← the reference implementation (Gradle, Java 21, Boot 4.x)
 │   ├── build.gradle.kts             ← split test/integrationTest tasks, PIT, version catalog
 │   └── src/
 │       ├── main/java/com/example/transfers/
@@ -61,7 +61,7 @@ Each phase leaves the repo in a useful state; check items off as they land.
 - [x] Add `AGENTS.md` / `CLAUDE.md` so agents landing in this repo know the reading order and the rules of engagement.
 
 ### Phase 1 — Build foundation
-- [x] Create the `examples/transfers` Gradle project: Kotlin DSL, version catalog, Java 21 toolchain, Spring Boot 3.x. (Gradle root lives at `examples/` so later example modules join as siblings.)
+- [x] Create the `examples/transfers` Gradle project: Kotlin DSL, version catalog, Java 21 toolchain, Spring Boot 4.x. (Gradle root lives at `examples/` so later example modules join as siblings.)
 - [x] Add test dependencies per testing playbook §3.1 (Testcontainers + Postgres, AssertJ, Awaitility, WireMock — no H2).
 - [x] Split `test` vs `integrationTest` tasks (`*IT` naming) per testing playbook §7.
 - [x] GitHub Actions workflow: compile → unit/slice → integration, mirroring the PR gate order.
@@ -82,7 +82,7 @@ Each phase leaves the repo in a useful state; check items off as they land.
 - [x] Web slice test (§4.2, Mockito re-added explicitly for the §6.3 port-boundary case), full integration test through HTTP with real Postgres (§4.3), WireMock test for the FX boundary (§4.4), Awaitility async ledger assertion (§4.5). Suites: 24 unit/slice + 6 integration, all green.
 
 ### Phase 5 — Enforcement (dev playbook §7)
-- [x] ArchUnit suite: framework-free domain, adapter isolation, no field injection, plus a layered rule making "dependencies point inward" (core principle #2) enforceable. Runs in the fast unit suite. (ArchUnit pinned to 1.4.x — the line matching Boot 3.5's JUnit Platform.)
+- [x] ArchUnit suite: framework-free domain, adapter isolation, no field injection, plus a layered rule making "dependencies point inward" (core principle #2) enforceable. Runs in the fast unit suite.
 - [x] Applied the adversarial review's amendment: Mockito exclusion removed; `MockUsageTest` scopes `@MockitoBean`/`@Mock` to domain ports and use cases.
 - [x] PIT on `domain.*` only — non-blocking CI job uploading the report as a trend artifact. Current: 98% mutation score, 100% test strength, ~4s runtime. Surviving mutants drove real test fixes (factory-vs-factory comparison in `TransferPolicyTest`, zero-decimal currencies, cross-currency guards).
 
@@ -92,7 +92,7 @@ Each phase leaves the repo in a useful state; check items off as they land.
 ### Phase 7 — Fold code back into the docs
 - [x] Every template snippet in both playbooks synced to its canonical file and linked to it ("where a snippet and the code differ, the code wins"). Snippets that had real bugs (Money's scale equality, the factory-vs-factory test comparison) now carry the lesson.
 - [x] Applied the adversarial review's summary-judgment amendments: scoping preamble (dev §0, with the sanctioned plain-CRUD path), H2 waiver (testing §3.1), results-for-decisions/exceptions-for-aborts (dev §3.2), legacy characterization carve-out + companion rules (testing §6.3), PIT-as-trend and human-decision flake deletion (testing §7), escape valve (both §9s). The review carries a status note; its argument stands unchanged.
-- [x] CI `docs-references` job runs `scripts/check_doc_refs.py`: every repo path referenced from markdown must exist (currently 39 references; verified to fail on a broken one).
+- [x] CI `docs-references` job runs `scripts/check_doc_refs.py`: every repo path referenced from markdown must exist.
 
 ### Phase 8 — Agent enablement and validation
 - [x] Finalized `AGENTS.md`: task → playbook section → canonical file mapping for twelve common task shapes.

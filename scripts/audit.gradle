@@ -1,0 +1,20 @@
+// Enable locking only for the audit, including the build plugins themselves.
+// Gradle writes its actual selections under build/ for OSV-Scanner.
+allprojects { p ->
+    p.buildscript.configurations.classpath.resolutionStrategy.activateDependencyLocking()
+    p.buildscript.dependencyLocking.lockFile = p.layout.buildDirectory.file("plugins/gradle.lockfile")
+    p.dependencyLocking.lockFile = p.layout.buildDirectory.file("libraries/gradle.lockfile")
+
+    p.plugins.withId("java") {
+        def classpaths = p.configurations.matching {
+            it.name in ["compileClasspath", "runtimeClasspath", "testCompileClasspath",
+                        "testRuntimeClasspath", "pitest"]
+        }
+        classpaths.all { resolutionStrategy.activateDependencyLocking() }
+        p.tasks.register("auditDependencies") {
+            doLast {
+                classpaths.each { it.resolve() }
+            }
+        }
+    }
+}

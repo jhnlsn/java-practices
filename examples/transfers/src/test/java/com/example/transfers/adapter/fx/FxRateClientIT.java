@@ -34,7 +34,7 @@ class FxRateClientIT {
 
     @RegisterExtension
     static WireMockExtension fxApi = WireMockExtension.newInstance()
-            .options(wireMockConfig().dynamicPort())
+            .options(wireMockConfig().bindAddress("127.0.0.1").dynamicPort())
             .build();
 
     @DynamicPropertySource

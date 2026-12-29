@@ -1,4 +1,4 @@
-# Java Development Playbook (Spring Boot 3.x, Java 21+)
+# Java Development Playbook (Spring Boot 4.x, Java 21+)
 
 > **Companion to `java-testing-playbook.md`.** That document defines how to test; this one defines how to write code so those tests are the natural, cheap way to work. Every rule here exists to make a rule there enforceable. Same format: directives and decision rules, executable by an engineer or an AI assistant without interpretation.
 
@@ -216,7 +216,7 @@ class TransferController {
             case TransferResult.Completed() ->
                     ResponseEntity.status(HttpStatus.CREATED).body(TransferResponse.completed());
             case TransferResult.Rejected(var reason) ->
-                    ResponseEntity.unprocessableEntity().body(TransferResponse.rejected(reason));
+                    ResponseEntity.unprocessableContent().body(TransferResponse.rejected(reason));
         };
     }
 }

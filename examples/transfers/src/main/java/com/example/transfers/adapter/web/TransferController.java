@@ -32,7 +32,7 @@ class TransferController {
             case TransferResult.Completed() ->
                     ResponseEntity.status(HttpStatus.CREATED).body(TransferResponse.completed());
             case TransferResult.Rejected(var reason) ->
-                    ResponseEntity.unprocessableEntity().body(TransferResponse.rejected(reason));
+                    ResponseEntity.unprocessableContent().body(TransferResponse.rejected(reason));
         };
     }
 }
