@@ -37,7 +37,7 @@ npm run verify
 npm test
 ```
 
-The verifier checks every archived raw file against its recorded size and SHA-256 and checks the embedded dependency inventory. To repeat the original binary-offset comparison, supply the directory containing both original executables:
+Run the verification tools from a trusted checkout. They reject traversal and symlinks in module paths. The verifier checks every archived raw file against its recorded size and SHA-256 and checks the embedded dependency inventory. To repeat the original binary-offset comparison, supply the directory containing both original executables:
 
 ```sh
 python3 tools/verify.py --binary-dir /path/to/original/versions
@@ -49,7 +49,7 @@ Upstream Markdown inside the version archives retains its original paths and ref
 
 ## Reproduce
 
-Requires Python **3.14+** for standard-library Zstandard decoding, Node **25+** as used here, and the original executables for binary extraction.
+Requires Python **3.14+** for standard-library Zstandard decoding, Node **26 LTS**, and the original executables for binary extraction.
 
 ```sh
 cd docs/code-mode-recovery

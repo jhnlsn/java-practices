@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import com.example.transfers.support.IntegrationTest;
 
@@ -16,7 +16,7 @@ import com.example.transfers.support.IntegrationTest;
 @IntegrationTest
 class TransfersApplicationIT {
 
-    @Autowired PostgreSQLContainer<?> postgres;
+    @Autowired PostgreSQLContainer postgres;
 
     @Test
     void applicationBootsWithRealDatabaseContainer() {

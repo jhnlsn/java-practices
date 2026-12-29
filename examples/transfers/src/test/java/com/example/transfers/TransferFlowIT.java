@@ -15,23 +15,18 @@ import static org.awaitility.Awaitility.await;
 
 import java.math.BigDecimal;
 import java.time.Duration;
-import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.web.client.TestRestTemplate;
-import org.springframework.core.ParameterizedTypeReference;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpMethod;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.client.RestTestClient;
 
 import com.example.transfers.domain.AccountId;
 import com.example.transfers.domain.port.Accounts;
@@ -46,11 +41,12 @@ import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
  * cross-currency flow runs through the real adapter end to end.
  */
 @IntegrationTest
+@AutoConfigureRestTestClient
 class TransferFlowIT {
 
     @RegisterExtension
     static WireMockExtension fxApi = WireMockExtension.newInstance()
-            .options(wireMockConfig().dynamicPort())
+            .options(wireMockConfig().bindAddress("127.0.0.1").dynamicPort())
             .build();
 
     @DynamicPropertySource
@@ -58,7 +54,7 @@ class TransferFlowIT {
         registry.add("fx.base-url", fxApi::baseUrl);
     }
 
-    @Autowired TestRestTemplate http;
+    @Autowired RestTestClient http;
     @Autowired Accounts accounts;
     @Autowired JdbcTemplate jdbc;
 
@@ -80,8 +76,8 @@ class TransferFlowIT {
                 {"from":"A","to":"B","amount":40.00,"currency":"USD"}
                 """);
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
-        assertThat(response.getBody()).containsEntry("status", "COMPLETED");
+        response.expectStatus().isEqualTo(HttpStatus.CREATED);
+        response.expectBody().jsonPath("$.status").isEqualTo("COMPLETED");
         assertThat(accounts.byId(new AccountId("A")).orElseThrow().balance()).isEqualTo(usd(60));
         assertThat(accounts.byId(new AccountId("B")).orElseThrow().balance()).isEqualTo(usd(40));
 
@@ -101,8 +97,8 @@ class TransferFlowIT {
                 {"from":"A","to":"B","amount":100.00,"currency":"USD"}
                 """);
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
-        assertThat(response.getBody()).containsEntry("reason", "INSUFFICIENT_FUNDS");
+        response.expectStatus().isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
+        response.expectBody().jsonPath("$.reason").isEqualTo("INSUFFICIENT_FUNDS");
         assertThat(accounts.byId(new AccountId("A")).orElseThrow().balance()).isEqualTo(usd(50));
         assertThat(accounts.byId(new AccountId("B")).orElseThrow().balance()).isEqualTo(usd(0));
     }
@@ -115,7 +111,7 @@ class TransferFlowIT {
                 {"from":"A","to":"GHOST","amount":40.00,"currency":"USD"}
                 """);
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        response.expectStatus().isEqualTo(HttpStatus.NOT_FOUND);
         assertThat(accounts.byId(new AccountId("A")).orElseThrow().balance()).isEqualTo(usd(100));
     }
 
@@ -132,7 +128,7 @@ class TransferFlowIT {
                 {"from":"A","to":"B","amount":40.00,"currency":"USD"}
                 """);
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        response.expectStatus().isEqualTo(HttpStatus.CREATED);
         fxApi.verify(0, getRequestedFor(urlMatching("/rates/.*")));
     }
 
@@ -149,7 +145,7 @@ class TransferFlowIT {
                 {"from":"A","to":"B","amount":40.00,"currency":"USD"}
                 """);
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        response.expectStatus().isEqualTo(HttpStatus.CREATED);
         assertThat(accounts.byId(new AccountId("A")).orElseThrow().balance()).isEqualTo(usd(60));
         assertThat(accounts.byId(new AccountId("B")).orElseThrow().balance()).isEqualTo(eur("36.00"));
 
@@ -174,8 +170,8 @@ class TransferFlowIT {
                 {"from":"A","to":"B","amount":40.00,"currency":"EUR"}
                 """);
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
-        assertThat(response.getBody()).containsEntry("reason", "CURRENCY_MISMATCH");
+        response.expectStatus().isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
+        response.expectBody().jsonPath("$.reason").isEqualTo("CURRENCY_MISMATCH");
         assertThat(accounts.byId(new AccountId("A")).orElseThrow().balance()).isEqualTo(usd(100));
         assertThat(accounts.byId(new AccountId("B")).orElseThrow().balance()).isEqualTo(eur(0));
         fxApi.verify(0, getRequestedFor(urlMatching("/rates/.*")));
@@ -192,16 +188,16 @@ class TransferFlowIT {
                 {"from":"A","to":"B","amount":40.00,"currency":"USD"}
                 """);
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        response.expectStatus().isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
         assertThat(accounts.byId(new AccountId("A")).orElseThrow().balance()).isEqualTo(usd(100));
         assertThat(accounts.byId(new AccountId("B")).orElseThrow().balance()).isEqualTo(eur(0));
         assertThat(jdbc.queryForObject("select count(*) from ledger_entries", Long.class)).isEqualTo(0L);
     }
 
-    private ResponseEntity<Map<String, Object>> postTransfer(String json) {
-        var headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        return http.exchange("/transfers", HttpMethod.POST, new HttpEntity<>(json, headers),
-                new ParameterizedTypeReference<>() {});
+    private RestTestClient.ResponseSpec postTransfer(String json) {
+        return http.post().uri("/transfers")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(json)
+                .exchange();
     }
 }

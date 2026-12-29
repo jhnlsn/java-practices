@@ -1,7 +1,16 @@
+buildscript {
+    dependencies {
+        constraints {
+            classpath("org.apache.commons:commons-lang3:3.21.0") {
+                because("Boot buildpack tooling pulls in 3.16.0 via Commons Compress (GHSA-j288-q9x7-2f5v)")
+            }
+        }
+    }
+}
+
 plugins {
     java
     alias(libs.plugins.spring.boot)
-    alias(libs.plugins.spring.dependency.management)
     alias(libs.plugins.pitest)
 }
 
@@ -19,10 +28,12 @@ repositories {
 }
 
 dependencies {
+    implementation(platform("org.springframework.boot:spring-boot-dependencies:${libs.versions.spring.boot.get()}"))
     implementation(libs.spring.boot.starter.web)
     implementation(libs.spring.boot.starter.validation)
     implementation(libs.spring.boot.starter.data.jpa)
-    implementation(libs.flyway.core)
+    implementation(libs.spring.boot.starter.flyway)
+    implementation(libs.spring.boot.starter.restclient)
     runtimeOnly(libs.flyway.postgresql)
     runtimeOnly(libs.postgresql)
 
@@ -31,7 +42,9 @@ dependencies {
     // Mockito ships with starter-test; WHAT may be mocked is governed by the
     // ArchUnit rule in architecture/MockUsageTest (adversarial review §6 —
     // governance by rule, not by dependency exclusion).
-    testImplementation(libs.spring.boot.starter.test)
+    testImplementation(libs.spring.boot.starter.webmvc.test)
+    testImplementation(libs.spring.boot.starter.restclient.test)
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     testImplementation(libs.spring.boot.testcontainers)
     testImplementation(libs.testcontainers.junit.jupiter)
     testImplementation(libs.testcontainers.postgresql)

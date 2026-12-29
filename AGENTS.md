@@ -1,6 +1,6 @@
 # Agent Guide
 
-This repository defines engineering practices for testable Java (Spring Boot 3.x, Java 21+): two directive playbooks plus a runnable reference implementation in `examples/transfers` and an anti-pattern gallery in `examples/antipatterns`. The migration roadmap in [README.md](README.md) is complete and doubles as the map of what exists and why; the repo's acceptance test — an agent delivering a feature from the docs alone — has passed once ([docs/acceptance-dry-run.md](docs/acceptance-dry-run.md)).
+This repository defines engineering practices for testable Java (Spring Boot 4.x, Java 21+): two directive playbooks plus a runnable reference implementation in `examples/transfers` and an anti-pattern gallery in `examples/antipatterns`. The migration roadmap in [README.md](README.md) is complete and doubles as the map of what exists and why; the repo's acceptance test — an agent delivering a feature from the docs alone — has passed once ([docs/acceptance-dry-run.md](docs/acceptance-dry-run.md)).
 
 ## Reading order
 
@@ -43,3 +43,5 @@ Paths are under `examples/transfers/src/{main,test}/java/com/example/transfers/`
 - Work follows the README roadmap. When you complete a roadmap item, check it off in README.md in the same commit as the work.
 - The adversarial review's §11 amendments are folded into the playbooks; the review remains the rationale behind them. Apply the playbooks as written.
 - CI checks that every repo path referenced from markdown exists (`scripts/check_doc_refs.py`) — when you move or rename a file the docs point at, update the docs in the same commit.
+- Run the applicable [local checks](CONTRIBUTING.md) and use a conventional PR title. Keep required job names synchronized with the GitHub ruleset. PIT remains informational.
+- Keep recovered sources, evidence and the publication inventory intact when updating the verification tools. Run regeneration only in a disposable copy.

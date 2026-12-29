@@ -1,6 +1,3 @@
-# Mirrors the testing playbook §7 PR gate order:
-#   compile → unit/slice → integration
-# (mutation testing joins in Phase 5 as a reported trend, not a blocking step)
 name: CI
 
 on:
@@ -8,63 +5,180 @@ on:
     branches: [main]
   pull_request:
 
-jobs:
-  # Docs link to canonical code (Phase 7): a moved or renamed file must
-  # update the docs in the same commit, or this fails.
-  docs-references:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
+permissions: {}
 
-      - name: Check that files referenced from markdown exist
-        run: python3 scripts/check_doc_refs.py
+jobs:
+  docs-references:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - &python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.15'
+      - name: Lint Python tools
+        run: |
+          python -m pip install --disable-pip-version-check ruff==0.17.8
+          ruff check --isolated --select E4,E7,E9,F,I scripts docs/code-mode-recovery/tools
+      - run: python scripts/check_doc_refs.py
+      - run: python -m unittest discover -s docs/code-mode-recovery/tools
+
+  recovery:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: docs/code-mode-recovery
+    steps:
+      - *checkout
+      - *python
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+      - name: Check JavaScript syntax
+        run: |
+          for file in tools/*.mjs tests/*.mjs; do node --check "$file"; done
+      - run: npm ci --ignore-scripts
+      - run: npm audit
+      - run: npm run verify
+      - run: npm test
 
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
     defaults:
       run:
         working-directory: examples
     steps:
-      - uses: actions/checkout@v5
-
-      - uses: actions/setup-java@v5
+      - *checkout
+      - &java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
-
-      - uses: gradle/actions/setup-gradle@v4
-
-      - name: Compile
+      - &gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - name: Compile with lint checks
         run: ./gradlew classes testClasses
-
-      - name: Unit and slice tests
+      - name: Unit, architecture and slice tests
         run: ./gradlew test
+      - name: Integration tests and packaging
+        run: ./gradlew build
 
-      - name: Integration tests
-        run: ./gradlew integrationTest
-
-  # Adversarial review §7 — mutation score is a trend to watch, not a merge
-  # gate. This job never blocks a PR; read the uploaded report for the score.
-  mutation-report:
-    runs-on: ubuntu-latest
-    continue-on-error: true
+  dependency-audit:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
     defaults:
       run:
         working-directory: examples
     steps:
-      - uses: actions/checkout@v5
+      - *checkout
+      - *java
+      - *gradle
+      - name: Resolve library, test and build plugin dependencies
+        run: ./gradlew -I ../scripts/audit.gradle auditDependencies --write-locks
+      - name: Check resolved Gradle dependencies against OSV
+        run: |
+          curl -fsSL --retry 3 https://github.com/google/osv-scanner/releases/download/v2.8.1/osv-scanner_linux_amd64 -o "$RUNNER_TEMP/osv-scanner"
+          echo "57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f  $RUNNER_TEMP/osv-scanner" | sha256sum -c
+          chmod +x "$RUNNER_TEMP/osv-scanner"
+          locks=()
+          for file in */build/{libraries,plugins}/gradle.lockfile build/plugins/gradle.lockfile; do
+            locks+=(-L "$file")
+          done
+          "$RUNNER_TEMP/osv-scanner" scan source "${locks[@]}"
 
-      - uses: actions/setup-java@v5
+  dependency-review:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
-          distribution: temurin
-          java-version: '21'
+          fail-on-severity: low
+          fail-on-scopes: runtime, development, unknown
 
-      - uses: gradle/actions/setup-gradle@v4
+  codeql:
+    name: CodeQL (${{ matrix.language }})
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [actions, java-kotlin, javascript-typescript, python]
+    steps:
+      - *checkout
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          # Analyze the maintained tools and tests. The recovered third-party
+          # binaries and generated sources are checked by npm run verify.
+          config: |
+            paths-ignore:
+              - docs/code-mode-recovery/versions
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: /language:${{ matrix.language }}
 
-      - name: Mutation testing (domain packages only)
-        run: ./gradlew pitest
+  gitleaks:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Scan every incoming commit, including changes to the archive
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz -o gitleaks.tar.gz
+          echo '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tar.gz' | sha256sum -c
+          tar -xzf gitleaks.tar.gz gitleaks
+          ./gitleaks git --redact --log-opts="$BASE..$HEAD" "$GITHUB_WORKSPACE"
 
-      - uses: actions/upload-artifact@v4
+  actionlint:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - *checkout
+      - name: Lint GitHub Actions workflows
+        run: |
+          curl -fsSL --retry 3 https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz -o "$RUNNER_TEMP/actionlint.tar.gz"
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $RUNNER_TEMP/actionlint.tar.gz" | sha256sum -c
+          tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint"
+
+  # Testing playbook §7.2 tracks mutation scores without blocking merges.
+  mutation-report:
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    permissions:
+      contents: read
+    steps:
+      - *checkout
+      - *java
+      - *gradle
+      - run: ./gradlew pitest
+        working-directory: examples
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pitest-report
           path: examples/transfers/build/reports/pitest

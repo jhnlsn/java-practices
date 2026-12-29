@@ -1,4 +1,4 @@
-# Java Testing Playbook (Spring Boot 3.x, Java 21+)
+# Java Testing Playbook (Spring Boot 4.x, Java 21+)
 
 > **How to use this document:** This is an executable playbook. When applying it to a project, follow the phases in order. Every rule is written as a directive so an AI assistant or engineer can act on it without interpretation. Code templates are canonical — copy them, don't reinvent them.
 >
@@ -21,7 +21,7 @@
 
 | Layer | Tooling | Scope | Rough share |
 |---|---|---|---|
-| Domain unit tests | JUnit 5 + AssertJ, **no Spring** | Pure business logic | 30–40% |
+| Domain unit tests | JUnit 6 + AssertJ, **no Spring** | Pure business logic | 30–40% |
 | Slice tests | `@WebMvcTest`, `@DataJpaTest`, `@JsonTest` | One layer + minimal context | 15–20% |
 | Integration tests | `@SpringBootTest` + Testcontainers | Full app, real infra | 35–45% |
 | Contract tests | Spring Cloud Contract or Pact | Service boundaries | As needed |
@@ -40,10 +40,12 @@ Canonical file: [`transfers/build.gradle.kts`](../examples/transfers/build.gradl
 ```kotlin
 // build.gradle.kts (test dependencies)
 dependencies {
-    testImplementation("org.springframework.boot:spring-boot-starter-test")
+    testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
+    testImplementation("org.springframework.boot:spring-boot-starter-restclient-test")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     testImplementation("org.springframework.boot:spring-boot-testcontainers")
-    testImplementation("org.testcontainers:junit-jupiter")
-    testImplementation("org.testcontainers:postgresql")   // match real infra; NEVER H2
+    testImplementation("org.testcontainers:testcontainers-junit-jupiter")
+    testImplementation("org.testcontainers:testcontainers-postgresql")   // match real infra; NEVER H2
     testImplementation("org.awaitility:awaitility")
     testImplementation("org.wiremock:wiremock-standalone") // doubles for external HTTP only
     testImplementation("org.assertj:assertj-core")
@@ -76,8 +78,8 @@ public class TestcontainersConfiguration {
 
     @Bean
     @ServiceConnection
-    PostgreSQLContainer<?> postgres() {
-        return new PostgreSQLContainer<>("postgres:16")
+    PostgreSQLContainer postgres() {
+        return new PostgreSQLContainer("postgres:19")
                 .withReuse(true); // requires testcontainers.reuse.enable=true in ~/.testcontainers.properties
     }
 
@@ -162,9 +164,10 @@ Canonical file: [`TransferFlowIT.java`](../examples/transfers/src/test/java/com/
 
 ```java
 @IntegrationTest
+@AutoConfigureRestTestClient
 class TransferFlowIT {
 
-    @Autowired TestRestTemplate http;
+    @Autowired RestTestClient http;
     @Autowired Accounts accounts;      // the domain port — seeding speaks domain language
     @Autowired JdbcTemplate jdbc;
 
@@ -183,7 +186,7 @@ class TransferFlowIT {
                 {"from":"A","to":"B","amount":40.00,"currency":"USD"}
                 """);
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        response.expectStatus().isEqualTo(HttpStatus.CREATED);
         assertThat(accounts.byId(new AccountId("A")).orElseThrow().balance()).isEqualTo(usd(60));
         assertThat(accounts.byId(new AccountId("B")).orElseThrow().balance()).isEqualTo(usd(40));
 
@@ -208,7 +211,7 @@ class FxRateClientIT {
 
     @RegisterExtension
     static WireMockExtension fxApi = WireMockExtension.newInstance()
-            .options(wireMockConfig().dynamicPort()).build();
+            .options(wireMockConfig().bindAddress("127.0.0.1").dynamicPort()).build();
 
     @DynamicPropertySource
     static void fxProperties(DynamicPropertyRegistry registry) {

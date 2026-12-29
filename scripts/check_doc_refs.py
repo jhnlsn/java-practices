@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 EXTENSIONS = "java|kts|kt|sql|yaml|yml|toml|md|xml|py"
 PATTERN = re.compile(rf"(?:docs|examples|scripts|\.github)/[A-Za-z0-9_./-]+\.(?:{EXTENSIONS})\b")
 
-SKIP_DIRS = {".git", "build", ".gradle", ".claude"}
+SKIP_DIRS = {".git", "build", ".gradle", ".claude", "node_modules", ".venv"}
 # Recovered upstream documents retain links into their own source tree. Their
 # contents are verified by the archive verifier rather than as repo-owned docs.
 VENDORED_DOC_ROOT = ROOT / "docs/code-mode-recovery/versions"

@@ -12,7 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -60,7 +60,7 @@ class TransferControllerTest {
                 .content("""
                         {"from":"A","to":"B","amount":40.00,"currency":"USD"}
                         """))
-           .andExpect(status().isUnprocessableEntity())
+           .andExpect(status().isUnprocessableContent())
            .andExpect(jsonPath("$.reason").value("INSUFFICIENT_FUNDS"));
     }
 
@@ -71,7 +71,7 @@ class TransferControllerTest {
                 .content("""
                         {"from":"A","to":"B","amount":-10,"currency":"USD"}
                         """))
-           .andExpect(status().isUnprocessableEntity());
+           .andExpect(status().isUnprocessableContent());
     }
 
     @Test
@@ -81,7 +81,7 @@ class TransferControllerTest {
                 .content("""
                         {"from":"A","to":"A","amount":10,"currency":"USD"}
                         """))
-           .andExpect(status().isUnprocessableEntity());
+           .andExpect(status().isUnprocessableContent());
     }
 
     @Test
@@ -91,7 +91,7 @@ class TransferControllerTest {
                 .content("""
                         {"from":"A","to":"B","amount":10,"currency":"ZZZ"}
                         """))
-           .andExpect(status().isUnprocessableEntity());
+           .andExpect(status().isUnprocessableContent());
     }
 
     @Test
@@ -117,7 +117,7 @@ class TransferControllerTest {
                 .content("""
                         {"from":"A","to":"B","amount":40.00,"currency":"EUR"}
                         """))
-           .andExpect(status().isUnprocessableEntity())
+           .andExpect(status().isUnprocessableContent())
            .andExpect(jsonPath("$.reason").value("CURRENCY_MISMATCH"));
     }
 

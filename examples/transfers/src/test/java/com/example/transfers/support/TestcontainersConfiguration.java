@@ -3,7 +3,7 @@ package com.example.transfers.support;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
  * Testing playbook §3.2 — real infrastructure for integration tests. The test
@@ -15,8 +15,8 @@ public class TestcontainersConfiguration {
 
     @Bean
     @ServiceConnection
-    PostgreSQLContainer<?> postgres() {
-        return new PostgreSQLContainer<>("postgres:16")
+    PostgreSQLContainer postgres() {
+        return new PostgreSQLContainer("postgres:19")
                 .withReuse(true); // requires testcontainers.reuse.enable=true in ~/.testcontainers.properties
     }
 

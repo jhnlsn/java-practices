@@ -1,0 +1,37 @@
+name: Auto-merge
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, ready_for_review, synchronize, edited]
+
+permissions: {}
+
+jobs:
+  auto-merge:
+    if: >-
+      github.repository == 'jhnlsn/java-practices' &&
+      github.event.pull_request.head.repo.id == github.event.repository.id &&
+      github.event.pull_request.base.repo.id == github.event.repository.id &&
+      github.event.pull_request.user.id == 137058 &&
+      github.event.pull_request.user.type == 'User' &&
+      !github.event.pull_request.draft &&
+      !github.event.pull_request.auto_merge
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      # Read only GitHub's event. Never check out or execute PR code here.
+      - name: Enable squash auto-merge for the allowlisted author
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if jq -e --argjson authors '{"jhnlsn": 137058}' '
+            .pull_request.user | .type == "User" and
+              (.login as $login | ($authors | has($login)) and $authors[$login] == .id)
+          ' "$GITHUB_EVENT_PATH" >/dev/null; then
+            gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --auto --squash --match-head-commit "$HEAD_SHA"
+          fi

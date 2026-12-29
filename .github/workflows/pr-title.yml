@@ -1,0 +1,22 @@
+name: PR title
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, ready_for_review, synchronize, edited]
+
+permissions: {}
+
+jobs:
+  conventional-title:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check conventional title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          pattern='^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-zA-Z0-9._/-]+\))?!?: [^[:space:]].*$'
+          if [[ ! "$TITLE" =~ $pattern ]]; then
+            echo '::error::Use a conventional title such as "fix(transfers): validate currency".'
+            exit 1
+          fi

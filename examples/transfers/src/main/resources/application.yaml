@@ -1,3 +1,7 @@
+# This unauthenticated example should only listen locally by default.
+server:
+  address: 127.0.0.1
+
 spring:
   application:
     name: transfers
