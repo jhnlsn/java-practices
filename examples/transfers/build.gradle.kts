@@ -1,7 +1,7 @@
 buildscript {
     dependencies {
         constraints {
-            classpath("org.apache.commons:commons-lang3:3.21.0") {
+            classpath("org.apache.commons:commons-lang3:3.22.0") {
                 because("Boot buildpack tooling pulls in 3.16.0 via Commons Compress (GHSA-j288-q9x7-2f5v)")
             }
         }
